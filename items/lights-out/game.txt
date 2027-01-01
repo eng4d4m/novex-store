@@ -1,0 +1,114 @@
+# Lights Out: tap a light to flip it and its neighbours. Turn them all off.
+moves = 0
+lv = 1
+size = 5
+cell = 36
+ox = 70
+oy = 22
+done = false
+function isOn(x, y)
+  if x < 0 or y < 0 or x >= size or y >= size then
+    return 0
+  end
+  return tile(x, y) == lamp
+end
+function flip(x, y)
+  if x < 0 or y < 0 or x >= size or y >= size then
+    return 0
+  end
+  if tile(x, y) == lamp then
+    settile(x, y, dark)
+  else
+    settile(x, y, lamp)
+  end
+  return 0
+end
+function press(x, y)
+  flip(x, y)
+  flip(x - 1, y)
+  flip(x + 1, y)
+  flip(x, y - 1)
+  flip(x, y + 1)
+  return 0
+end
+function lit()
+  local n = 0
+  for y = 0 to size - 1
+    for x = 0 to size - 1
+      if tile(x, y) == lamp then
+        n += 1
+      end
+    end
+  end
+  return n
+end
+function newBoard()
+  for y = 0 to 31
+    for x = 0 to 63
+      settile(x, y, 0)
+    end
+  end
+  for y = 0 to size - 1
+    for x = 0 to size - 1
+      settile(x, y, dark)
+    end
+  end
+  repeat 3 + lv * 2
+    press(random(0, size - 1), random(0, size - 1))
+  end
+  if lit() == 0 then
+    press(2, 2)
+  end
+  moves = 0
+  done = false
+  return 0
+end
+on start
+  background(0)
+  lv = max(1, load("level"))
+  camera(-2000, -2000)
+  newBoard()
+  button("new", 4, 200, 60, 36, "New")
+end
+on press new
+  newBoard()
+end
+on tap
+  if done then
+    lv += 1
+    save("level", lv)
+    newBoard()
+    return
+  end
+  local x = floor((touchx() - ox) / cell)
+  local y = floor((touchy() - oy) / cell)
+  if touchx() < ox or touchy() < oy or x >= size or y >= size then
+    return
+  end
+  press(x, y)
+  moves += 1
+  sound(500 + lit() * 30, 25)
+  if lit() == 0 then
+    done = true
+    sound(1300, 150)
+    message("Lights out in " + moves + " moves!", 3)
+  end
+end
+on draw
+  for y = 0 to size - 1
+    for x = 0 to size - 1
+      if tile(x, y) == lamp then
+        rect(ox + x * cell + 2, oy + y * cell + 2, cell - 4, cell - 4, 10)
+        rect(ox + x * cell + 6, oy + y * cell + 6, 8, 4, 7)
+      else
+        rect(ox + x * cell + 2, oy + y * cell + 2, cell - 4, cell - 4, 1)
+      end
+    end
+  end
+  text(4, 4, "Level " + lv, 7, 2)
+  text(4, 30, "Moves", 6)
+  text(4, 46, "" + moves, 7, 2)
+  if done then
+    text(80, 210, "Tap for the next level", 11)
+  end
+end

@@ -1,0 +1,149 @@
+# Mini Golf: drag back from the ball and let go to shoot. 6 holes.
+object ball, hole
+strokes = 0
+total = 0
+aiming = false
+ax = 0
+ay = 0
+sx = 0
+sy = 0
+moving = false
+startx = 0
+starty = 0
+sunk = false
+function wallAt(px, py)
+  local t = tile(floor(px / 16), floor(py / 16))
+  return t == wall
+end
+function rest()
+  return abs(ball.vx) < 0.05 and abs(ball.vy) < 0.05
+end
+on start
+  background(3)
+end
+on level
+  strokes = 0
+  sunk = false
+  aiming = false
+  startx = ball.x
+  starty = ball.y
+  message("Hole " + levelnum() + "  -  par 3", 1.5)
+end
+on create ball
+  self.collide = 0
+  self.w = 6
+  self.h = 6
+end
+on create hole
+  self.collide = 0
+end
+on tick
+  if sunk then
+    return
+  end
+  local bx = ball.x + 8
+  local by = ball.y + 8
+  if rest() and touched() then
+    if not aiming then
+      aiming = true
+      sx = touchx()
+      sy = touchy()
+    end
+    ax = touchx()
+    ay = touchy()
+  elseif aiming and not touched() then
+    aiming = false
+    local px = (sx - ax) / 6
+    local py = (sy - ay) / 6
+    local p = sqrt(px * px + py * py)
+    if p > 9 then
+      px = px * 9 / p
+      py = py * 9 / p
+    end
+    if p > 0.5 then
+      ball.vx = px
+      ball.vy = py
+      strokes += 1
+      startx = ball.x
+      starty = ball.y
+      sound(500, 30)
+    end
+  end
+  local nx = ball.x + ball.vx
+  if wallAt(nx + 5, ball.y + 5) or wallAt(nx + 11, ball.y + 5) or wallAt(nx + 5, ball.y + 11) or wallAt(nx + 11, ball.y + 11) then
+    ball.vx = -ball.vx * 0.8
+    sound(300, 15)
+  else
+    ball.x = nx
+  end
+  local ny = ball.y + ball.vy
+  if wallAt(ball.x + 5, ny + 5) or wallAt(ball.x + 11, ny + 5) or wallAt(ball.x + 5, ny + 11) or wallAt(ball.x + 11, ny + 11) then
+    ball.vy = -ball.vy * 0.8
+    sound(300, 15)
+  else
+    ball.y = ny
+  end
+  local t = tile(floor((ball.x + 8) / 16), floor((ball.y + 8) / 16))
+  local f = 0.97
+  if t == sand then
+    f = 0.88
+  end
+  ball.vx *= f
+  ball.vy *= f
+  if t == water and rest() == 0 then
+    if abs(ball.vx) + abs(ball.vy) < 6 then
+      sound(200, 200)
+      message("Splash! +1 stroke", 1.2)
+      strokes += 1
+      ball.vx = 0
+      ball.vy = 0
+      ball.x = startx
+      ball.y = starty
+    end
+  end
+  if rest() then
+    ball.vx = 0
+    ball.vy = 0
+  end
+  local h = find(hole)
+  if dist(ball.x, ball.y, h.x, h.y) < 7 and abs(ball.vx) + abs(ball.vy) < 5 then
+    sunk = true
+    ball.hidden = 1
+    total += strokes
+    sound(1200, 150)
+    if levelnum() == 6 then
+      local b = load("best")
+      if b == 0 or total < b then
+        save("best", total)
+      end
+      win("Total: " + total + " strokes (par 18)")
+    else
+      message("In the hole! Tap to go on", 30)
+    end
+  end
+end
+on tap
+  if sunk and levelnum() < 6 then
+    level(levelnum() + 1)
+  end
+end
+on draw
+  if aiming then
+    local bx = ball.x + 8 - camx()
+    local by = ball.y + 8 - camy()
+    line(bx, by, bx + (sx - ax), by + (sy - ay), 7)
+    circle(bx + (sx - ax), by + (sy - ay), 3, 10)
+  end
+  rect(0, 192, 320, 48, 1)
+  text(8, 200, "Hole " + levelnum() + " / 6", 7, 2)
+  text(8, 222, "Strokes " + strokes, 6)
+  if sunk then
+    text(180, 200, "Total " + total, 10, 2)
+  else
+    text(180, 200, "Total " + (total + strokes), 10, 2)
+  end
+  local b = load("best")
+  if b > 0 then
+    text(180, 222, "Best " + b, 6)
+  end
+end

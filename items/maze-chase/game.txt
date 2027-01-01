@@ -1,0 +1,197 @@
+# Maze Chase: eat all the dots. Stars make the monsters scared for a while.
+object hero, monster
+score = 0
+lives = 3
+want = 0
+power = 0
+best = 0
+lvl = 1
+function free(cx, cy)
+  return tile(cx, cy) != wall
+end
+function dx_of(d)
+  if d == 1 then
+    return 1
+  elseif d == 3 then
+    return -1
+  end
+  return 0
+end
+function dy_of(d)
+  if d == 2 then
+    return 1
+  elseif d == 4 then
+    return -1
+  end
+  return 0
+end
+function dots_left()
+  local n = 0
+  for y = 0 to maph() - 1
+    for x = 0 to mapw() - 1
+      local t = tile(x, y)
+      if t == dot or t == star then
+        n += 1
+      end
+    end
+  end
+  return n
+end
+function reset_pos()
+  hero.x = 10 * 16
+  hero.y = 9 * 16
+  hero.dir = 0
+  local k = 0
+  for each m in monster
+    m.x = (8 + k * 3) * 16
+    m.y = 7 * 16
+    m.dir = 4
+    k += 1
+  end
+  want = 0
+  return 0
+end
+on start
+  background(0)
+  best = load("best")
+  button("left", 4, 186, 54, 50, "<")
+  button("right", 62, 186, 54, 50, ">")
+  button("up", 204, 186, 54, 50, "^")
+  button("down", 262, 186, 54, 50, "v")
+end
+on create hero
+  self.collide = 0
+  self.dir = 0
+  self.w = 12
+  self.h = 12
+end
+on create monster
+  self.collide = 0
+  self.dir = 4
+  self.w = 12
+  self.h = 12
+end
+on press left
+  want = 3
+end
+on press right
+  want = 1
+end
+on press up
+  want = 4
+end
+on press down
+  want = 2
+end
+on update hero
+  if self.x % 16 == 0 and self.y % 16 == 0 then
+    local cx = self.x / 16
+    local cy = self.y / 16
+    local t = tile(cx, cy)
+    if t == dot then
+      settile(cx, cy, 0)
+      score += 1
+      sound(900 + (score % 2) * 200, 10)
+    elseif t == star then
+      settile(cx, cy, 0)
+      score += 5
+      power = 240
+      sound(400, 200)
+    end
+    if want != 0 and free(cx + dx_of(want), cy + dy_of(want)) then
+      self.dir = want
+    end
+    if not free(cx + dx_of(self.dir), cy + dy_of(self.dir)) then
+      self.dir = 0
+    end
+    if dots_left() == 0 then
+      lvl += 1
+      message("Level clear!", 2)
+      if score > best then
+        save("best", score)
+      end
+      level(1)
+    end
+  end
+  self.x += dx_of(self.dir) * 2
+  self.y += dy_of(self.dir) * 2
+  if self.dir == 3 then
+    self.flip = 1
+  elseif self.dir == 1 then
+    self.flip = 0
+  end
+end
+on level
+  reset_pos()
+end
+on update monster
+  if self.x % 16 == 0 and self.y % 16 == 0 then
+    local cx = self.x / 16
+    local cy = self.y / 16
+    local best_d = 0
+    local best_v = -1
+    for d = 1 to 4
+      if free(cx + dx_of(d), cy + dy_of(d)) and abs(d - self.dir) != 2 then
+        local nx = (cx + dx_of(d)) * 16
+        local ny = (cy + dy_of(d)) * 16
+        local v = 400 - dist(nx, ny, hero.x, hero.y) + random(0, 120)
+        if power > 0 then
+          v = dist(nx, ny, hero.x, hero.y) + random(0, 60)
+        end
+        if v > best_v then
+          best_v = v
+          best_d = d
+        end
+      end
+    end
+    if best_d == 0 then
+      for d = 1 to 4
+        if free(cx + dx_of(d), cy + dy_of(d)) then
+          best_d = d
+        end
+      end
+    end
+    self.dir = best_d
+  end
+  local sp = 1
+  if lvl > 2 and power == 0 then
+    sp = 2
+  end
+  self.x += dx_of(self.dir) * sp
+  self.y += dy_of(self.dir) * sp
+end
+on tick
+  if power > 0 then
+    power -= 1
+  end
+end
+on touch hero monster
+  if power > 0 then
+    other.x = 10 * 16
+    other.y = 7 * 16
+    other.dir = 4
+    score += 20
+    sound(1400, 80)
+  else
+    lives -= 1
+    sound(150, 400)
+    if lives <= 0 then
+      if score > best then
+        save("best", score)
+      end
+      lose("Score: " + score)
+    else
+      reset_pos()
+      message("Caught!", 1)
+    end
+  end
+end
+on draw
+  if power > 0 then
+    for each m in monster
+      draw(scared, m.x, m.y)
+    end
+  end
+  text(124, 190, "Score " + score, 10, 2)
+  text(124, 214, "Lives " + lives, 8)
+end

@@ -1,0 +1,108 @@
+# Stack Tower: tap to drop the moving block on the tower
+object block
+bw = 200
+bx = 60
+dir = 1
+speed = 2
+level = 0
+best = 0
+over = false
+lift = 0
+lifting = 0
+mover = 0
+top = 0
+function layer_y(n)
+  return 200 - n * 14
+end
+function newmover()
+  mover = spawn(block, 0, 0)
+  mover.hidden = 1
+  mover.collide = 0
+  mover.bw = bw
+  mover.lv = level + 1
+  mover.col = 8 + (level % 7)
+  if level % 2 == 0 then
+    mover.x = 0
+    dir = 1
+  else
+    mover.x = 320 - bw
+    dir = -1
+  end
+  mover.y = layer_y(level + 1)
+end
+on start
+  background(1)
+  best = load("best")
+  top = spawn(block, bx, layer_y(0))
+  top.hidden = 1
+  top.collide = 0
+  top.bw = bw
+  top.lv = 0
+  top.col = 6
+  newmover()
+end
+on tick
+  if over then
+    return
+  end
+  mover.x += speed * dir
+  if mover.x > 320 - mover.bw then
+    dir = -1
+  end
+  if mover.x < 0 then
+    dir = 1
+  end
+  if lifting > 0 then
+    lift += 2
+    lifting -= 2
+  end
+end
+on tap
+  if over then
+    restart()
+    return
+  end
+  local left = max(mover.x, top.x)
+  local right = min(mover.x + mover.bw, top.x + top.bw)
+  local w = right - left
+  if w <= 0 then
+    over = true
+    sound(150, 400)
+    if level > best then
+      best = level
+      save("best", best)
+    end
+    message("Tower fell! Tap to retry", 30)
+    return
+  end
+  if abs(w - top.bw) < 3 then
+    w = top.bw
+    left = top.x
+    sound(1200, 60)
+  else
+    sound(500 + level * 20, 40)
+  end
+  mover.x = left
+  mover.bw = w
+  top = mover
+  bw = w
+  level += 1
+  speed = min(2 + level * 0.15, 6)
+  if level > 8 then
+    lifting += 14
+  end
+  for each b in block
+    if b.lv < level - 14 then
+      remove(b)
+    end
+  end
+  newmover()
+end
+on draw
+  for each b in block
+    rect(b.x, b.y + lift, b.bw, 13, b.col)
+    rect(b.x, b.y + lift, b.bw, 2, 7)
+  end
+  text(8, 6, "Height: " + level, 7, 2)
+  text(220, 6, "Best: " + best, 10, 2)
+end

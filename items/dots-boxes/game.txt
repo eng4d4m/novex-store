@@ -1,0 +1,246 @@
+# Dots and Boxes: draw a line between two dots. Close a box to score and play again.
+# Lines: horizontal at tile(x, y) for x 0-3, y 0-4; vertical at tile(10 + x, y) for x 0-4, y 0-3.
+# Boxes: tile(20 + x, y).
+n = 4
+gs = 44
+ox = 30
+oy = 14
+turn = 1
+me = 0
+cpu = 0
+wait = 0
+over = false
+mode = 1
+function hline(x, y)
+  return tile(x, y) != 0
+end
+function vline(x, y)
+  return tile(10 + x, y) != 0
+end
+function sides(bx, by)
+  local s = 0
+  if hline(bx, by) then
+    s += 1
+  end
+  if hline(bx, by + 1) then
+    s += 1
+  end
+  if vline(bx, by) then
+    s += 1
+  end
+  if vline(bx + 1, by) then
+    s += 1
+  end
+  return s
+end
+function claim()
+  local got = 0
+  for by = 0 to n - 1
+    for bx = 0 to n - 1
+      if tile(20 + bx, by) == 0 and sides(bx, by) == 4 then
+        if turn == 1 then
+          settile(20 + bx, by, boxme)
+          me += 1
+        else
+          settile(20 + bx, by, boxcp)
+          cpu += 1
+        end
+        got += 1
+      end
+    end
+  end
+  return got
+end
+function place(kind, x, y)
+  local t = lineme
+  if turn == 2 then
+    t = linecp
+  end
+  if kind == 0 then
+    settile(x, y, t)
+  else
+    settile(10 + x, y, t)
+  end
+  if claim() > 0 then
+    sound(1200, 60)
+  else
+    sound(600, 20)
+    turn = 3 - turn
+  end
+  if me + cpu == n * n then
+    over = true
+    if me > cpu then
+      win("You " + me + " - " + cpu + " Computer")
+    elseif me < cpu then
+      lose("You " + me + " - " + cpu + " Computer")
+    else
+      win("Draw " + me + " - " + cpu)
+    end
+  end
+  wait = 20
+  return 0
+end
+# how good a line is for the computer: 3 = closes a box, 0 = gives a box away, 1 = safe
+function value(kind, x, y)
+  local v = 1
+  if kind == 0 then
+    if y > 0 then
+      local s = sides(x, y - 1)
+      if s == 3 then
+        return 3
+      end
+      if s == 2 then
+        v = 0
+      end
+    end
+    if y < n then
+      local s = sides(x, y)
+      if s == 3 then
+        return 3
+      end
+      if s == 2 then
+        v = 0
+      end
+    end
+  else
+    if x > 0 then
+      local s = sides(x - 1, y)
+      if s == 3 then
+        return 3
+      end
+      if s == 2 then
+        v = 0
+      end
+    end
+    if x < n then
+      local s = sides(x, y)
+      if s == 3 then
+        return 3
+      end
+      if s == 2 then
+        v = 0
+      end
+    end
+  end
+  return v
+end
+function cpuMove()
+  local best = -1
+  local bk = 0
+  local bx = 0
+  local by = 0
+  for y = 0 to n
+    for x = 0 to n - 1
+      if not hline(x, y) then
+        local v = value(0, x, y) * 10 + random(0, 9)
+        if v > best then
+          best = v
+          bk = 0
+          bx = x
+          by = y
+        end
+      end
+    end
+  end
+  for y = 0 to n - 1
+    for x = 0 to n
+      if not vline(x, y) then
+        local v = value(1, x, y) * 10 + random(0, 9)
+        if v > best then
+          best = v
+          bk = 1
+          bx = x
+          by = y
+        end
+      end
+    end
+  end
+  place(bk, bx, by)
+  return 0
+end
+on start
+  background(1)
+  camera(-3000, -3000)
+  button("new", 246, 200, 70, 36, "New game")
+end
+on press new
+  restart()
+end
+on tick
+  if turn == 2 and not over then
+    wait -= 1
+    if wait <= 0 then
+      cpuMove()
+    end
+  end
+end
+on tap
+  if turn != 1 or over then
+    return
+  end
+  local fx = (touchx() - ox) / gs
+  local fy = (touchy() - oy) / gs
+  local cx = floor(fx)
+  local cy = floor(fy)
+  local dx = fx - cx
+  local dy = fy - cy
+  local ex = min(dx, 1 - dx)
+  local ey = min(dy, 1 - dy)
+  if ey < ex then
+    local y = round(fy)
+    if cx >= 0 and cx < n and y >= 0 and y <= n and not hline(cx, y) then
+      place(0, cx, y)
+    end
+  else
+    local x = round(fx)
+    if cy >= 0 and cy < n and x >= 0 and x <= n and not vline(x, cy) then
+      place(1, x, cy)
+    end
+  end
+end
+on draw
+  for by = 0 to n - 1
+    for bx = 0 to n - 1
+      local b = tile(20 + bx, by)
+      if b == boxme then
+        rect(ox + bx * gs + 4, oy + by * gs + 4, gs - 8, gs - 8, 14)
+      elseif b == boxcp then
+        rect(ox + bx * gs + 4, oy + by * gs + 4, gs - 8, gs - 8, 12)
+      end
+    end
+  end
+  for y = 0 to n
+    for x = 0 to n - 1
+      local t = tile(x, y)
+      if t == lineme then
+        rect(ox + x * gs, oy + y * gs - 2, gs, 5, 8)
+      elseif t == linecp then
+        rect(ox + x * gs, oy + y * gs - 2, gs, 5, 12)
+      end
+    end
+  end
+  for y = 0 to n - 1
+    for x = 0 to n
+      local t = tile(10 + x, y)
+      if t == lineme then
+        rect(ox + x * gs - 2, oy + y * gs, 5, gs, 8)
+      elseif t == linecp then
+        rect(ox + x * gs - 2, oy + y * gs, 5, gs, 12)
+      end
+    end
+  end
+  for y = 0 to n
+    for x = 0 to n
+      circle(ox + x * gs, oy + y * gs, 4, 7)
+    end
+  end
+  text(236, 14, "You", 8, 2)
+  text(236, 36, "" + me, 7, 3)
+  text(236, 80, "Computer", 12)
+  text(236, 98, "" + cpu, 7, 3)
+  if turn == 1 then
+    text(236, 150, "Your turn", 11)
+  else
+    text(236, 150, "Thinking...", 6)
+  end
+end

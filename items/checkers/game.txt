@@ -1,0 +1,355 @@
+# Checkers: you play red (bottom). Captures are compulsory.
+cs = 28
+ox = 4
+oy = 8
+selx = -1
+sely = -1
+chain = 0
+turn = 1
+cpuwait = 0
+over = false
+redn = 12
+blkn = 12
+pick = 0
+tx = 0
+ty = 0
+fx = 0
+fy = 0
+function isRed(t)
+  return t == rm or t == rk
+end
+function isBlk(t)
+  return t == bm or t == bk
+end
+function mine(t, side)
+  if side == 1 then
+    return isRed(t)
+  end
+  return isBlk(t)
+end
+function inside(x, y)
+  return x >= 0 and y >= 0 and x < 8 and y < 8
+end
+function allowed(t, dy)
+  if t == rk or t == bk then
+    return 1
+  end
+  if t == rm then
+    return dy == -1
+  end
+  return dy == 1
+end
+function canJump(x, y, dx, dy)
+  local t = tile(x, y)
+  if not allowed(t, dy) then
+    return 0
+  end
+  if not inside(x + 2 * dx, y + 2 * dy) then
+    return 0
+  end
+  if tile(x + 2 * dx, y + 2 * dy) != 0 then
+    return 0
+  end
+  local m = tile(x + dx, y + dy)
+  if isRed(t) then
+    return isBlk(m)
+  end
+  return isRed(m)
+end
+function canStep(x, y, dx, dy)
+  if not allowed(tile(x, y), dy) then
+    return 0
+  end
+  if not inside(x + dx, y + dy) then
+    return 0
+  end
+  return tile(x + dx, y + dy) == 0
+end
+function pieceJumps(x, y)
+  local n = 0
+  for dx = -1 to 1 step 2
+    for dy = -1 to 1 step 2
+      if canJump(x, y, dx, dy) then
+        n += 1
+      end
+    end
+  end
+  return n
+end
+function sideJumps(side)
+  local n = 0
+  for y = 0 to 7
+    for x = 0 to 7
+      if mine(tile(x, y), side) then
+        n += pieceJumps(x, y)
+      end
+    end
+  end
+  return n
+end
+function sideSteps(side)
+  local n = 0
+  for y = 0 to 7
+    for x = 0 to 7
+      if mine(tile(x, y), side) then
+        for dx = -1 to 1 step 2
+          for dy = -1 to 1 step 2
+            if canStep(x, y, dx, dy) then
+              n += 1
+            end
+          end
+        end
+      end
+    end
+  end
+  return n
+end
+function promote(x, y)
+  local t = tile(x, y)
+  if t == rm and y == 0 then
+    settile(x, y, rk)
+    sound(1400, 100)
+    return 1
+  end
+  if t == bm and y == 7 then
+    settile(x, y, bk)
+    sound(300, 100)
+    return 1
+  end
+  return 0
+end
+function recount()
+  redn = 0
+  blkn = 0
+  for y = 0 to 7
+    for x = 0 to 7
+      if isRed(tile(x, y)) then
+        redn += 1
+      end
+      if isBlk(tile(x, y)) then
+        blkn += 1
+      end
+    end
+  end
+  return 0
+end
+function moveTo(x, y, nx, ny)
+  settile(nx, ny, tile(x, y))
+  settile(x, y, 0)
+  if abs(nx - x) == 2 then
+    settile((x + nx) / 2, (y + ny) / 2, 0)
+    sound(700, 60)
+  else
+    sound(500, 25)
+  end
+  return promote(nx, ny)
+end
+function endTurn()
+  selx = -1
+  chain = 0
+  recount()
+  turn = 3 - turn
+  if sideJumps(turn) + sideSteps(turn) == 0 then
+    over = true
+    if turn == 2 then
+      save("wins", load("wins") + 1)
+      win("You beat the computer!")
+    else
+      lose("The computer wins")
+    end
+  end
+  cpuwait = 25
+  return 0
+end
+function unsafe(x, y, nx, ny)
+  for ax = -1 to 1 step 2
+    for ay = -1 to 1 step 2
+      local a = tile(nx + ax, ny + ay)
+      if inside(nx + ax, ny + ay) and isRed(a) and allowed(a, -ay) then
+        local lx = nx - ax
+        local ly = ny - ay
+        if inside(lx, ly) then
+          if tile(lx, ly) == 0 or (lx == x and ly == y) then
+            return 1
+          end
+        end
+      end
+    end
+  end
+  return 0
+end
+function cpuChoose(kind, k)
+  local i = 0
+  for y = 0 to 7
+    for x = 0 to 7
+      if isBlk(tile(x, y)) and (chain == 0 or (x == selx and y == sely)) then
+        for dx = -1 to 1 step 2
+          for dy = -1 to 1 step 2
+            local ok = 0
+            if kind == 0 then
+              ok = canJump(x, y, dx, dy)
+            elseif kind == 1 then
+              ok = canStep(x, y, dx, dy) and not unsafe(x, y, x + dx, y + dy)
+            else
+              ok = canStep(x, y, dx, dy)
+            end
+            if ok then
+              if i == k then
+                fx = x
+                fy = y
+                tx = dx
+                ty = dy
+              end
+              i += 1
+            end
+          end
+        end
+      end
+    end
+  end
+  return i
+end
+function cpuMove()
+  local n = cpuChoose(0, -1)
+  if n > 0 then
+    cpuChoose(0, random(0, n - 1))
+    local p = moveTo(fx, fy, fx + 2 * tx, fy + 2 * ty)
+    selx = fx + 2 * tx
+    sely = fy + 2 * ty
+    if p == 0 and pieceJumps(selx, sely) > 0 then
+      chain = 1
+      cpuwait = 20
+      return 0
+    end
+    endTurn()
+    return 0
+  end
+  n = cpuChoose(1, -1)
+  if n > 0 then
+    cpuChoose(1, random(0, n - 1))
+  else
+    n = cpuChoose(2, -1)
+    cpuChoose(2, random(0, n - 1))
+  end
+  moveTo(fx, fy, fx + tx, fy + ty)
+  endTurn()
+  return 0
+end
+function setup()
+  for y = 0 to 7
+    for x = 0 to 7
+      settile(x, y, 0)
+      if (x + y) % 2 == 1 then
+        if y < 3 then
+          settile(x, y, bm)
+        elseif y > 4 then
+          settile(x, y, rm)
+        end
+      end
+    end
+  end
+  turn = 1
+  selx = -1
+  chain = 0
+  over = false
+  recount()
+  return 0
+end
+on start
+  background(4)
+  camera(-3000, -3000)
+  setup()
+  button("new", 246, 196, 70, 40, "New game")
+end
+on press new
+  setup()
+end
+on tick
+  if turn == 2 and not over then
+    cpuwait -= 1
+    if cpuwait <= 0 then
+      cpuMove()
+    end
+  end
+end
+on tap
+  if turn != 1 or over then
+    return
+  end
+  local x = floor((touchx() - ox) / cs)
+  local y = floor((touchy() - oy) / cs)
+  if not inside(x, y) or touchx() < ox or touchy() < oy then
+    return
+  end
+  local t = tile(x, y)
+  if isRed(t) and chain == 0 then
+    selx = x
+    sely = y
+    sound(900, 15)
+    return
+  end
+  if selx < 0 or t != 0 then
+    return
+  end
+  local dx = x - selx
+  local dy = y - sely
+  local must = sideJumps(1) > 0
+  if abs(dx) == 2 and abs(dy) == 2 and canJump(selx, sely, dx / 2, dy / 2) then
+    local p = moveTo(selx, sely, x, y)
+    selx = x
+    sely = y
+    if p == 0 and pieceJumps(x, y) > 0 then
+      chain = 1
+      message("Jump again!", 1)
+      return
+    end
+    endTurn()
+    return
+  end
+  if must then
+    message("You must capture!", 1.2)
+    sound(150, 80)
+    return
+  end
+  if abs(dx) == 1 and abs(dy) == 1 and canStep(selx, sely, dx, dy) then
+    moveTo(selx, sely, x, y)
+    endTurn()
+  end
+end
+on draw
+  rect(ox - 3, oy - 3, cs * 8 + 6, cs * 8 + 6, 4)
+  rect(ox, oy, cs * 8, cs * 8, 15)
+  for y = 0 to 7
+    for x = 0 to 7
+      if (x + y) % 2 == 1 then
+        local px = ox + x * cs
+        local py = oy + y * cs
+        if x == selx and y == sely then
+          rect(px, py, cs, cs, 11)
+        else
+          rect(px, py, cs, cs, 3)
+        end
+        local t = tile(x, y)
+        if t != 0 then
+          if isRed(t) then
+            circle(px + 14, py + 14, 11, 8)
+          else
+            circle(px + 14, py + 14, 11, 0)
+          end
+          if t == rk or t == bk then
+            circle(px + 14, py + 14, 5, 10)
+          end
+        end
+      end
+    end
+  end
+  text(240, 10, "You", 8, 2)
+  text(240, 32, "" + redn, 7, 2)
+  text(240, 70, "Computer", 6)
+  text(240, 88, "" + blkn, 7, 2)
+  if turn == 1 then
+    text(240, 140, "Your turn", 11)
+  else
+    text(240, 140, "Thinking...", 6)
+  end
+end

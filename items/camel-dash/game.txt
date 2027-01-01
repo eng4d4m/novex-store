@@ -1,0 +1,90 @@
+# Camel Dash: tap to jump over cactus and birds
+object camel
+solid sand
+score = 0
+best = 0
+speed = 4
+alive = true
+gap = 0
+on start
+  background(12)
+  best = load("best")
+  spawn(camel, 40, 190)
+end
+on create camel
+  self.gravity = 0.8
+  self.anim = 8
+end
+on update camel
+  self.x = 40
+end
+on tap
+  if not alive then
+    restart()
+    return
+  end
+  if camel.onground then
+    camel.vy = -11
+    sound(700, 40)
+  end
+end
+on tick
+  if not alive then
+    return
+  end
+  score += 1
+  speed = min(4 + score / 400, 9)
+  gap -= 1
+  if gap <= 0 then
+    if random(1, 4) == 1 and score > 300 then
+      local b = spawn(bird, 330, random(110, 140))
+      b.anim = 6
+    else
+      spawn(cactus, 330, 192)
+    end
+    gap = random(40, 80) - min(score / 100, 20)
+  end
+  for each c in cactus
+    c.x -= speed
+    if c.x < -20 then
+      remove(c)
+    end
+  end
+  for each b in bird
+    b.x -= speed + 1
+    if b.x < -20 then
+      remove(b)
+    end
+  end
+end
+on create cactus
+  self.collide = 0
+  self.w = 10
+end
+on create bird
+  self.collide = 0
+  self.h = 10
+end
+function crash()
+  if alive then
+    alive = false
+    sound(150, 300)
+    if score > best then
+      best = score
+      save("best", best)
+    end
+    message("Tap to run again", 30)
+  end
+  return 0
+end
+on touch camel cactus
+  crash()
+end
+on touch camel bird
+  crash()
+end
+on draw
+  circle(270, 40, 18, 10)
+  text(8, 6, "" + floor(score / 10), 1, 2)
+  text(230, 6, "Best " + floor(best / 10), 1)
+end

@@ -1,0 +1,87 @@
+# Date Catcher: slide the basket, catch dates, avoid stones
+object basket
+score = 0
+lives = 3
+best = 0
+on start
+  background(12)
+  best = load("best")
+  spawn(basket, 152, 200)
+end
+on create basket
+  self.collide = 0
+  self.h = 8
+end
+on tick
+  if touched() then
+    basket.x = clamp(touchx() - 8, 0, 304)
+  end
+end
+every 0.8
+  local k = random(1, 10)
+  if k <= 6 then
+    spawn(date, random(0, 304), -16)
+  elseif k == 7 then
+    spawn(gold, random(0, 304), -16)
+  else
+    spawn(stone, random(0, 304), -16)
+  end
+end
+on create date
+  self.collide = 0
+  self.vy = 1.5 + score / 60
+end
+on create gold
+  self.collide = 0
+  self.vy = 3 + score / 60
+end
+on create stone
+  self.collide = 0
+  self.vy = 2 + score / 50
+end
+on update date
+  if self.y > 240 then
+    remove(self)
+    lives -= 1
+    sound(200, 120)
+  end
+end
+on update gold
+  if self.y > 240 then
+    remove(self)
+  end
+end
+on update stone
+  if self.y > 240 then
+    remove(self)
+  end
+end
+on touch basket date
+  score += 1
+  remove(other)
+  sound(900, 30)
+end
+on touch basket gold
+  score += 5
+  remove(other)
+  sound(1400, 60)
+end
+on touch basket stone
+  remove(other)
+  lives -= 1
+  sound(150, 200)
+end
+on tick
+  if lives <= 0 then
+    if score > best then
+      save("best", score)
+    end
+    lose("Dates caught: " + score)
+  end
+end
+on draw
+  rect(0, 216, 320, 24, 15)
+  text(8, 6, "Dates: " + score, 1, 2)
+  text(200, 6, "Lives: " + lives, 8, 2)
+  text(8, 222, "Best: " + best, 4)
+end

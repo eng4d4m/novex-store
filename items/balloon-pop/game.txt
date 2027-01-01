@@ -1,0 +1,106 @@
+# Balloon Pop: tap the balloons before they fly away. Do not tap the bombs!
+score = 0
+missed = 0
+best = 0
+rate = 1
+on start
+  background(12)
+  best = load("best")
+end
+every 0.6
+  local k = random(1, 12)
+  local x = random(10, 290)
+  local b = 0
+  if k <= 4 then
+    b = spawn(red, x, 240)
+  elseif k <= 7 then
+    b = spawn(blue, x, 240)
+  elseif k <= 10 then
+    b = spawn(green, x, 240)
+  else
+    b = spawn(bomb, x, 240)
+  end
+  b.collide = 0
+  b.vy = -1 - rnd() - score / 40
+  b.w = 16
+  b.h = 16
+end
+on tick
+  for each b in red
+    b.x += sin(time() * 120 + b.y) * 0.5
+    if b.y < -20 then
+      remove(b)
+      missed += 1
+    end
+  end
+  for each b in blue
+    b.x += sin(time() * 150 + b.y) * 0.6
+    if b.y < -20 then
+      remove(b)
+      missed += 1
+    end
+  end
+  for each b in green
+    if b.y < -20 then
+      remove(b)
+      missed += 1
+    end
+  end
+  for each b in bomb
+    if b.y < -20 then
+      remove(b)
+    end
+  end
+  if missed >= 10 then
+    if score > best then
+      save("best", score)
+    end
+    lose("Popped: " + score)
+  end
+end
+function hitAt(b)
+  local tx = touchx() + camx()
+  local ty = touchy() + camy()
+  return tx >= b.x - 6 and tx < b.x + 22 and ty >= b.y - 6 and ty < b.y + 22
+end
+on tap
+  for each b in red
+    if hitAt(b) then
+      remove(b)
+      score += 1
+      sound(900, 30)
+      return
+    end
+  end
+  for each b in blue
+    if hitAt(b) then
+      remove(b)
+      score += 2
+      sound(1100, 30)
+      return
+    end
+  end
+  for each b in green
+    if hitAt(b) then
+      remove(b)
+      score += 3
+      sound(1300, 30)
+      return
+    end
+  end
+  for each b in bomb
+    if hitAt(b) then
+      sound(100, 500)
+      if score > best then
+        save("best", score)
+      end
+      lose("Boom! Popped: " + score)
+      return
+    end
+  end
+end
+on draw
+  text(6, 4, "Score " + score, 1, 2)
+  text(200, 4, "Missed " + missed + "/10", 8)
+  text(200, 20, "Best " + best, 1)
+end

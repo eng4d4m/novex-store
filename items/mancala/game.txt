@@ -1,0 +1,210 @@
+# Mancala (Kalah): you own the bottom row and the right store.
+# Tap a pit to sow its seeds. Land in your store to play again.
+turn = 1
+wait = 0
+over = false
+last = -1
+function pitAt(i)
+  for each p in pit
+    if p.idx == i then
+      return p
+    end
+  end
+  return 0
+end
+function seeds(i)
+  local p = pitAt(i)
+  return p.n
+end
+function px(i)
+  if i < 6 then
+    return 58 + i * 36
+  elseif i == 6 then
+    return 284
+  elseif i < 13 then
+    return 58 + (12 - i) * 36
+  end
+  return 22
+end
+function py(i)
+  if i < 6 then
+    return 150
+  elseif i == 6 or i == 13 then
+    return 110
+  end
+  return 70
+end
+function rowEmpty(side)
+  local s = 0
+  if side == 1 then
+    for i = 0 to 5
+      s += seeds(i)
+    end
+  else
+    for i = 7 to 12
+      s += seeds(i)
+    end
+  end
+  return s == 0
+end
+function finish()
+  for i = 0 to 5
+    local p = pitAt(i)
+    local st = pitAt(6)
+    st.n += p.n
+    p.n = 0
+  end
+  for i = 7 to 12
+    local p = pitAt(i)
+    local st = pitAt(13)
+    st.n += p.n
+    p.n = 0
+  end
+  over = true
+  local me = seeds(6)
+  local cpu = seeds(13)
+  if me > cpu then
+    win("You " + me + " - " + cpu + " Computer")
+  elseif me < cpu then
+    lose("You " + me + " - " + cpu + " Computer")
+  else
+    win("A draw! " + me + " each")
+  end
+  return 0
+end
+function sow(i)
+  local p = pitAt(i)
+  local n = p.n
+  p.n = 0
+  local k = i
+  while n > 0
+    k = (k + 1) % 14
+    if not (turn == 1 and k == 13) and not (turn == 2 and k == 6) then
+      local q = pitAt(k)
+      q.n += 1
+      n -= 1
+    end
+  end
+  last = k
+  sound(600, 40)
+  local again = (turn == 1 and k == 6) or (turn == 2 and k == 13)
+  local q = pitAt(k)
+  if not again and q.n == 1 then
+    local mineSide = (turn == 1 and k < 6) or (turn == 2 and k > 6 and k < 13)
+    local opp = pitAt(12 - k)
+    if mineSide and opp.n > 0 then
+      local st = 0
+      if turn == 1 then
+        st = pitAt(6)
+      else
+        st = pitAt(13)
+      end
+      st.n += opp.n + 1
+      opp.n = 0
+      q.n = 0
+      sound(1100, 80)
+      message("Captured!", 1)
+    end
+  end
+  if rowEmpty(1) or rowEmpty(2) then
+    finish()
+    return 0
+  end
+  if again then
+    message("Play again!", 1)
+  else
+    turn = 3 - turn
+  end
+  wait = 30
+  return 0
+end
+function cpuPick()
+  for i = 12 to 7 step -1
+    if seeds(i) == 13 - i then
+      return i
+    end
+  end
+  local best = -1
+  local bestv = -1
+  for i = 7 to 12
+    local n = seeds(i)
+    if n > 0 then
+      local land = i + n
+      local v = random(0, 2)
+      if land < 13 and seeds(land) == 0 and seeds(12 - land) > 0 then
+        v = 10 + seeds(12 - land)
+      end
+      if v > bestv then
+        bestv = v
+        best = i
+      end
+    end
+  end
+  return best
+end
+on start
+  background(1)
+  for i = 0 to 13
+    local p = spawn(pit, -100, -100)
+    p.hidden = 1
+    p.collide = 0
+    p.idx = i
+    if i == 6 or i == 13 then
+      p.n = 0
+    else
+      p.n = 4
+    end
+  end
+  button("new", 246, 200, 70, 36, "New game")
+end
+on press new
+  restart()
+end
+on tick
+  if turn == 2 and not over then
+    wait -= 1
+    if wait <= 0 then
+      sow(cpuPick())
+    end
+  end
+end
+on tap
+  if turn != 1 or over then
+    return
+  end
+  for i = 0 to 5
+    if abs(touchx() - px(i)) < 17 and abs(touchy() - py(i)) < 20 then
+      if seeds(i) > 0 then
+        sow(i)
+      else
+        sound(150, 40)
+      end
+      return
+    end
+  end
+end
+on draw
+  rect(4, 40, 312, 140, 4)
+  for i = 0 to 13
+    local x = px(i)
+    local y = py(i)
+    if i == 6 or i == 13 then
+      rect(x - 16, y - 50, 32, 100, 9)
+      rect(x - 13, y - 47, 26, 94, 4)
+    else
+      circle(x, y, 16, 9)
+      circle(x, y, 14, 4)
+    end
+    if i == last then
+      circle(x, y + 22, 3, 10)
+    end
+    text(x - 7, y - 8, "" + seeds(i), 7, 2)
+  end
+  text(6, 8, "Computer", 6)
+  text(6, 200, "You", 8, 2)
+  if turn == 1 then
+    text(90, 206, "Your turn: tap a pit", 11)
+  else
+    text(90, 206, "Computer is playing...", 6)
+  end
+end

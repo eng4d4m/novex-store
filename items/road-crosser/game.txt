@@ -1,0 +1,170 @@
+# Road Crosser: help the chick cross the roads and the river
+object chick
+score = 0
+best = 0
+lives = 3
+riding = 0
+function lane_speed(row)
+  if row == 1 then
+    return 1.2 + score * 0.1
+  elseif row == 2 then
+    return -1.6 - score * 0.1
+  elseif row == 3 then
+    return 1 + score * 0.1
+  elseif row == 5 then
+    return -2 - score * 0.15
+  elseif row == 6 then
+    return 1.5 + score * 0.15
+  elseif row == 7 then
+    return -1.2 - score * 0.15
+  elseif row == 8 then
+    return 2.4 + score * 0.15
+  elseif row == 9 then
+    return -1.8 - score * 0.15
+  end
+  return 0
+end
+function home()
+  chick.x = 152
+  chick.y = 10 * 16
+  return 0
+end
+function hit()
+  lives -= 1
+  sound(150, 250)
+  if lives <= 0 then
+    if score > best then
+      save("best", score)
+    end
+    lose("Crossings: " + score)
+  else
+    message("Ouch!", 1)
+  end
+  home()
+  return 0
+end
+on start
+  background(3)
+  best = load("best")
+  spawn(chick, 152, 160)
+  button("up", 132, 196, 56, 40, "^")
+  button("left", 70, 196, 56, 40, "<")
+  button("right", 194, 196, 56, 40, ">")
+  button("down", 256, 196, 56, 40, "v")
+  for row = 1 to 9
+    if row != 4 then
+      repeat 3
+        local x = random(0, 19) * 16
+        if row <= 3 then
+          local l = spawn(log, x, row * 16)
+          l.lane = row
+          local l2 = spawn(log, x + 16, row * 16)
+          l2.lane = row
+        elseif row % 2 == 0 then
+          local c = spawn(truck, x, row * 16)
+          c.lane = row
+        else
+          local c = spawn(car, x, row * 16)
+          c.lane = row
+        end
+      end
+    end
+  end
+end
+on create chick
+  self.collide = 0
+  self.w = 10
+  self.h = 10
+end
+on create log
+  self.collide = 0
+end
+on create car
+  self.collide = 0
+  self.w = 14
+end
+on create truck
+  self.collide = 0
+  self.w = 14
+end
+on update log
+  self.x += lane_speed(self.lane)
+  if self.x > 330 then
+    self.x = -16
+  end
+  if self.x < -20 then
+    self.x = 326
+  end
+end
+on update car
+  self.x += lane_speed(self.lane)
+  self.flip = lane_speed(self.lane) < 0
+  if self.x > 330 then
+    self.x = -16
+  end
+  if self.x < -20 then
+    self.x = 326
+  end
+end
+on update truck
+  self.x += lane_speed(self.lane)
+  self.flip = lane_speed(self.lane) < 0
+  if self.x > 330 then
+    self.x = -16
+  end
+  if self.x < -20 then
+    self.x = 326
+  end
+end
+on touch chick car
+  hit()
+end
+on touch chick truck
+  hit()
+end
+on tick
+  local row = floor((chick.y + 8) / 16)
+  if row >= 1 and row <= 3 then
+    local l = touching(chick, log)
+    if l then
+      chick.x += lane_speed(row)
+    else
+      hit()
+    end
+  end
+  if chick.x < -8 or chick.x > 312 then
+    hit()
+  end
+end
+function hop(dx, dy)
+  chick.x = clamp(chick.x + dx * 16, 0, 304)
+  chick.y = clamp(chick.y + dy * 16, 0, 160)
+  sound(800, 15)
+  if chick.y <= 0 then
+    score += 1
+    sound(1300, 120)
+    message("Crossed! " + score, 1)
+    home()
+  end
+  return 0
+end
+on press up
+  hop(0, -1)
+end
+on press down
+  hop(0, 1)
+end
+on press left
+  hop(-1, 0)
+  chick.flip = 1
+end
+on press right
+  hop(1, 0)
+  chick.flip = 0
+end
+on draw
+  rect(0, 192, 320, 48, 1)
+  text(6, 196, "Score " + score, 7)
+  text(6, 214, "Lives " + lives, 8)
+  text(240, 2, "Best " + best, 7)
+end

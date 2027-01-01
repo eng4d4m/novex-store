@@ -1,0 +1,116 @@
+# Box Pusher: push every box onto a red ring
+object hero
+solid wall
+moves = 0
+lv = 1
+done = false
+function boxes_left()
+  local n = 0
+  for y = 0 to maph() - 1
+    for x = 0 to mapw() - 1
+      if tile(x, y) == box then
+        n += 1
+      end
+    end
+  end
+  return n
+end
+function walk(dx, dy)
+  if done then
+    return 0
+  end
+  local cx = floor(hero.x / 16)
+  local cy = floor(hero.y / 16)
+  local nx = cx + dx
+  local ny = cy + dy
+  local t = tile(nx, ny)
+  if t == wall then
+    sound(120, 30)
+    return 0
+  end
+  if t == box or t == boxok then
+    local bt = tile(nx + dx, ny + dy)
+    if bt == wall or bt == box or bt == boxok then
+      sound(120, 30)
+      return 0
+    end
+    if bt == goal then
+      settile(nx + dx, ny + dy, boxok)
+      sound(900, 50)
+    else
+      settile(nx + dx, ny + dy, box)
+      sound(400, 25)
+    end
+    if t == boxok then
+      settile(nx, ny, goal)
+    else
+      settile(nx, ny, 0)
+    end
+  end
+  hero.x = nx * 16
+  hero.y = ny * 16
+  if dx < 0 then
+    hero.flip = 1
+  end
+  if dx > 0 then
+    hero.flip = 0
+  end
+  moves += 1
+  if boxes_left() == 0 then
+    done = true
+    sound(1200, 120)
+    if lv == 8 then
+      win("All 8 levels solved!")
+    else
+      message("Solved in " + moves + " moves!", 2)
+    end
+  end
+  return 1
+end
+on start
+  background(1)
+  button("left", 4, 186, 50, 50, "<")
+  button("right", 108, 186, 50, 50, ">")
+  button("up", 56, 182, 50, 27, "^")
+  button("down", 56, 211, 50, 27, "v")
+  button("reset", 252, 186, 64, 50, "Retry")
+  lv = max(1, load("level"))
+  if lv > 1 then
+    level(lv)
+  end
+end
+on level
+  lv = levelnum()
+  save("level", lv)
+  moves = 0
+  done = false
+  hero.collide = 0
+end
+on press left
+  walk(-1, 0)
+end
+on press right
+  walk(1, 0)
+end
+on press up
+  walk(0, -1)
+end
+on press down
+  walk(0, 1)
+end
+on press reset
+  level(lv)
+end
+on tap
+  if done and lv < 8 then
+    level(lv + 1)
+  end
+end
+on draw
+  text(4, 178 - 16, "", 7)
+  text(170, 186, "Level " + lv + " / 8", 7, 2)
+  text(170, 210, "Moves: " + moves, 6)
+  if done and lv < 8 then
+    text(60, 150, "Tap the screen for the next level", 10)
+  end
+end
