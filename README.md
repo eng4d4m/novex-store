@@ -9,6 +9,5 @@ Games and books that Novex OS downloads from its **Store** app.
 - To update an item, change its files, raise its `v` and write the new sizes and SHA-256 values into `index.json`.
   The device then shows **Update**.
 
-The books are classical Arabic texts in the public domain (texts from the OpenITI corpus, without editors' notes).
 
 This repository must be **public**, so the device can download the files without a password.
