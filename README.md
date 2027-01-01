@@ -2,7 +2,7 @@
 
 Games and books that Novex OS downloads from its **Store** app.
 
-- `index.json` is the list the device reads. Each item has an `id`, a type (`g` game, `b` book), a version `v`,
+- `index.txt` is the list the device reads (one item per line, fields split by tabs; files as `path,name,size,sha256` split by `|`). `index.json` holds the same list for people to read. Each item has an `id`, a type (`g` game, `b` book), a version `v`,
   names and descriptions in English and Arabic, and its files with their size and SHA-256.
 - `items/<id>/` holds the files. Games are Game Maker games (`game.txt`, `art.bin`, `mapN.bin`) and are saved
   on the card in `/games/<name>`. Books are plain text and are saved in `/books`.
